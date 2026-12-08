@@ -111,7 +111,7 @@ Each command block on this page says where it goes:
 - **On the router**: in the RouterOS terminal. Open it with **New Terminal** in WinBox, with **Terminal** in WebFig
   (the router's web page), or over SSH (`ssh admin@<router address>`).
 - **On the computer**: in a terminal on your computer, inside the folder of this repository: Terminal on macOS or
-  Linux, PowerShell on Windows. Go there with `cd`, for example `cd ~/Downloads/ha-router-push-presence-0.1.0`.
+  Linux, PowerShell on Windows. Go there with `cd`, for example `cd ~/Downloads/ha-router-push-presence-0.1.1`.
   A release archive unpacks to a folder whose name ends with the version; a `git clone` folder has no version in
   its name.
 

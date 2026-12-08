@@ -1,0 +1,98 @@
+name: Bug report
+description: Something does not work as the documentation describes.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste a webhook address** (`…/api/webhook/<id>`) or any part of its id: whoever knows it can send snapshots to your Home Assistant. It is in the publisher configuration (`config.json` and the generated RouterOS script, `/etc/config/presence_publisher` on OpenWrt, `/opt/etc/presence-publisher.conf` on Keenetic) and under Configure → Show webhook addresses. The publishers do not log it when they send (on RouterOS each POST logs only the host), but other logs can: RouterOS logs the whole script, address included, when it is installed or updated (`new script added by …`, `changed script settings by …`), and Home Assistant's own webhook messages contain the id, for example `Received remote request for local webhook <id>`. Check log lines before pasting. Leave out MQTT passwords too.
+
+        A security problem goes to a [private report](https://github.com/petrouv/ha-router-push-presence/security/advisories/new), not here.
+  - type: input
+    id: ha-version
+    attributes:
+      label: Home Assistant version
+      placeholder: "2026.11.2"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Integration version
+      description: The release, or the commit if installed from git.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: Installed with
+      options:
+        - Marketplace
+        - Manually
+    validations:
+      required: true
+  - type: dropdown
+    id: publisher
+    attributes:
+      label: Router publisher
+      description: Every publisher involved.
+      multiple: true
+      options:
+        - RouterOS, --table wifi
+        - RouterOS, --table wireless
+        - RouterOS, --table capsman
+        - OpenWrt
+        - Keenetic (experimental)
+        - Another publisher (docs/protocol.md)
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Router firmware
+      description: The RouterOS, OpenWrt or KeeneticOS version of each router involved.
+      placeholder: "RouterOS 7.25.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Transport
+      multiple: true
+      options:
+        - MQTT
+        - Webhook
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what you expected
+      description: For presence, the tracker states you saw and when.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: >-
+        Download diagnostics on the integration entry and attach the file. It replaces MAC
+        addresses, IP addresses, SSIDs and interface ids with pseudonyms, and hides webhook ids,
+        device names, host names, names given on the router, interface names and the publisher
+        text. The rest, such as source names and the MQTT base topic, is kept: look the file over
+        first.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: >-
+        From Home Assistant (logger `custom_components.router_push_presence`) and from the
+        router: `logread -e presence-publisher` on OpenWrt, the system log with tag
+        `presence-publisher` on Keenetic, and on RouterOS
+        `/log print where !(topics~"debug|raw") and ((topics~"script" and message~"presence-") or (topics~"mqtt" and message~"^<broker>: ") or (topics~"fetch" and message~"from <host>"))`,
+        with `<broker>` the name under `/iot mqtt brokers` and `<host>` the host of the webhook
+        address: the publisher's `presence-<source>` script lines and RouterOS's own lines about
+        that broker or host. Debug and raw lines are left out because the `fetch` ones contain
+        the webhook address.
+      render: text

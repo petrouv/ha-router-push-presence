@@ -1,0 +1,5 @@
+{
+  "base_topic": "router-push-presence",
+  "broker": "homeassistant",
+  "webhook_url": ""
+}

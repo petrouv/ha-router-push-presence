@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest a change, or support for another router.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Never paste a webhook address, a publisher configuration file or an MQTT password.
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do
+      description: The situation, and what the integration or a publisher does not do for it today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How it could work
+      description: For another router, its model and firmware, and how it lists Wi-Fi clients and DHCP leases.

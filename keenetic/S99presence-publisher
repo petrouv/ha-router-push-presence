@@ -1,0 +1,57 @@
+#!/opt/bin/sh
+# Entware service for /opt/bin/presence-publisher (docs/keenetic.md). KeeneticOS
+# starts the scripts S* of /opt/etc/init.d with "start" once /opt is mounted
+# (/opt/etc/init.d/rc.unslung).
+#
+# Entware's rc.func finds a service by its process name, which for a shell script is not
+# reliable (the kernel cuts it to 15 characters, and pidof then compares the shell's name):
+# this script keeps a pid file instead.
+
+ENABLED=yes  # no: the service does not start
+PATH=/opt/sbin:/opt/bin:/usr/sbin:/usr/bin:/sbin:/bin
+PIDFILE=/opt/var/run/presence-publisher.pid
+
+running() {  # sets PID; true while the loop of this service runs
+	PID=$(cat "$PIDFILE" 2>/dev/null)
+	[ -n "$PID" ] || return 1
+	# /opt survives a reboot, the pid file with it: the number may now belong to another process.
+	tr '\0' ' ' < "/proc/$PID/cmdline" 2>/dev/null | grep -q 'presence-publisher run'
+}
+
+start() {
+	[ "$ENABLED" = yes ] || { echo "presence-publisher: disabled in $0"; return 0; }
+	if running; then
+		echo "presence-publisher: already running"
+		return 0
+	fi
+	mkdir -p "${PIDFILE%/*}"
+	/opt/bin/presence-publisher run > /dev/null 2>&1 &
+	echo $! > "$PIDFILE"
+	logger -t presence-publisher "service started"
+}
+
+stop() {
+	running || { rm -f "$PIDFILE"; return 0; }
+	# The loop ends its run (and a send that hangs) first, then itself.
+	kill "$PID"
+	i=0
+	while running && [ "$i" -lt 10 ]; do
+		sleep 1
+		i=$((i + 1))
+	done
+	running && kill -KILL "$PID"
+	rm -f "$PIDFILE"
+}
+
+case "$1" in
+	start) start ;;
+	stop) stop ;;
+	restart) stop; start ;;
+	check|status)
+		if running; then echo alive; else echo dead; exit 1; fi
+		;;
+	*)
+		echo "usage: $0 start|stop|restart|check" >&2
+		exit 2
+		;;
+esac

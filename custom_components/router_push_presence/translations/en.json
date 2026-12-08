@@ -1,0 +1,137 @@
+{
+  "title": "Router Push Presence",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect routers",
+        "description": "The router must publish v1 snapshots over MQTT, or over HTTP POST to a webhook for the sources listed as webhook sources. Add devices in the integration options.",
+        "data": {
+          "base_topic": "MQTT base topic",
+          "sources": "Sources (comma-separated router names)",
+          "webhook_sources": "Sources delivered by webhook (comma-separated, optional)",
+          "count_down_aps": "Count access points that are down"
+        },
+        "data_description": {
+          "count_down_aps": "Off: an access point that is not running or is missing from the snapshot is ignored when deciding that a device is away; devices become away after the away delay while another matching access point runs, and are unavailable if none runs. On: such a point blocks absence: a device that could be connected to it is unavailable instead of away until the point is back or, for a missing point, until the access point catalog is refreshed. A disabled access point never blocks absence, but does not count as running. Either way, a device that a selected router reports connected to a selected SSID is home, whatever the state of its access point."
+        }
+      },
+      "reconfigure": {
+        "title": "Connection settings",
+        "description": "MQTT topic and observation sources. A webhook source receives snapshots by HTTP POST instead of MQTT; its address is under Configure → Show webhook addresses. Taking a source off the webhook list drops its address: listing it again creates a new address, and the router must be updated. Select SSIDs separately for each tracked device.",
+        "data": {
+          "base_topic": "MQTT base topic",
+          "sources": "Sources (comma-separated router names)",
+          "webhook_sources": "Sources delivered by webhook (comma-separated, optional)",
+          "count_down_aps": "Count access points that are down"
+        },
+        "data_description": {
+          "count_down_aps": "Off: an access point that is not running or is missing from the snapshot is ignored when deciding that a device is away; devices become away after the away delay while another matching access point runs, and are unavailable if none runs. On: such a point blocks absence: a device that could be connected to it is unavailable instead of away until the point is back or, for a missing point, until the access point catalog is refreshed. A disabled access point never blocks absence, but does not count as running. Either way, a device that a selected router reports connected to a selected SSID is home, whatever the state of its access point."
+        }
+      }
+    },
+    "error": {
+      "invalid_config": "Check the MQTT topic (Latin letters, digits, _, -, /; no trailing slash) and the source names (Latin letters, digits, _, -). Every webhook source must also be listed under Sources.",
+      "topic_in_use": "Another integration entry already uses this MQTT topic.",
+      "source_in_use": "A device would have no sources. Change its settings first.",
+      "mqtt_required": "Sources that are not webhook sources publish over MQTT, and the MQTT integration is not set up. Set it up first, or list every source as a webhook source."
+    },
+    "abort": {
+      "already_configured": "This topic is already configured.",
+      "reconfigure_successful": "Connection settings saved."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Router Push Presence settings",
+        "menu_options": {
+          "edit": "Configure a device",
+          "add": "Add a device",
+          "remove": "Stop tracking a device",
+          "refresh_catalog": "Refresh access point catalog",
+          "webhooks": "Show webhook addresses"
+        },
+        "description": "Choose what you want to change. Each device is configured separately."
+      },
+      "device": {
+        "title": "Configure {name}",
+        "data": {
+          "name": "Name",
+          "away_delay": "Away delay (seconds)",
+          "sources": "Sources",
+          "all_ssids": "Any SSID on the selected sources",
+          "ssids": "Selected SSIDs"
+        },
+        "data_description": {
+          "away_delay": "The delay used is at least twice the longest snapshot interval of the selected sources that report access points."
+        },
+        "description": "MAC: {mac} · {sources}"
+      },
+      "edit": {
+        "title": "Configure a device",
+        "description": "Select a device. Other devices will keep their settings.",
+        "data": {
+          "device": "Device"
+        }
+      },
+      "add": {
+        "title": "Add a device",
+        "description": "Select a discovered device or enter its MAC address. A device that is already tracked can be added again for sources no other tracker of it uses.",
+        "data": {
+          "device": "Device"
+        }
+      },
+      "remove": {
+        "title": "Stop tracking a device",
+        "data": {
+          "device": "Device"
+        }
+      },
+      "confirm_remove": {
+        "title": "Stop tracking {name}?",
+        "description": "Presence tracking for this device will stop. Other devices and person settings will not be changed."
+      },
+      "refresh_catalog": {
+        "title": "Refresh access point catalog",
+        "description": "Accept the current access points of a source after removing or replacing some. Points missing from its last snapshot are removed from the catalog: an SSID that no remaining point of any source carries is no longer offered, and they stop blocking absence when down access points are counted. The last snapshot must be fresh and complete. Device settings are kept; the absence timers of the devices that use this source restart.",
+        "data": {
+          "source": "Router / source"
+        }
+      },
+      "webhooks": {
+        "title": "Webhook addresses",
+        "description": "Send each router's snapshot as an HTTP POST body (JSON) to its address. Only requests from the local network are accepted. If an address shows only a path, put your Home Assistant's local address (protocol, host and port) in front of it. Anyone on the local network who knows an address can send snapshots for that source, so keep it private:\n\n{addresses}"
+      }
+    },
+    "error": {
+      "invalid_mac": "Enter a valid MAC address.",
+      "already_tracked": "This device is already tracked on all sources. Choose Configure a device.",
+      "select_ssid": "Select an SSID or enable Any SSID on the selected sources.",
+      "source_not_ready": "No fresh complete snapshot from this source: the last one must not be marked incomplete and must be no older than three snapshot intervals or 45 seconds, whichever is longer. Check the connection and try again.",
+      "source_overlap": "A tracker of this device already uses one of these sources. Give each tracker of a device its own sources."
+    },
+    "abort": {
+      "no_tracked_devices": "No devices are tracked yet. Choose Add a device.",
+      "device_limit": "The limit of 32 devices has been reached.",
+      "catalog_refreshed": "Access point catalog refreshed. Device settings are unchanged.",
+      "webhooks_shown": "Done."
+    }
+  },
+  "entity": {
+    "button": {
+      "refresh_catalog": {
+        "name": "Refresh access point catalog {source}"
+      }
+    },
+    "device_tracker": {
+      "presence": {
+        "name": "Presence"
+      }
+    }
+  },
+  "exceptions": {
+    "mqtt_unavailable": {
+      "message": "MQTT is not available, and this entry has sources that publish over MQTT. Set up the MQTT integration, or list every source as a webhook source."
+    }
+  }
+}

@@ -1,0 +1,19 @@
+__pycache__/
+.venv/
+.DS_Store
+
+# Local deployment configuration and generated router scripts: they hold the webhook
+# address and the broker and router identity (CONTRIBUTING.md). In routeros/ only the
+# generator and the example configuration are tracked; the root entries are a safety net
+# for copies made in the top folder.
+/config.json
+/publisher.*.json
+/*.rsc
+/.*.rsc.*
+/routeros/*
+!/routeros/generate_routeros.py
+!/routeros/config.example.json
+
+# Working notes of device checks and experiments: they name the owner's routers, hosts and
+# addresses, so they stay out of the repository.
+/docs/experiments/

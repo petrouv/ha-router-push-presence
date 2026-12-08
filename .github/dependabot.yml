@@ -1,0 +1,14 @@
+# Weekly updates of the actions in .github/workflows and of the test requirements.
+# pytest-homeassistant has the version of the Home Assistant it installs, so its bump moves
+# tests_ha/ to the newest Home Assistant; CI also runs tests_ha/ on the minimum version from
+# hacs.json ("homeassistant"), which is raised by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly

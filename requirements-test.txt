@@ -1,6 +1,6 @@
 # Home Assistant's own test fixtures; their version is the Home Assistant version they install.
 # Dependabot keeps this at the newest release; CI also runs tests_ha/ on the minimum version from
 # hacs.json.
-pytest-homeassistant==2026.11.3
+pytest-homeassistant==2026.12.0
 # shellcheck 0.11.0, with the busybox dialect that tests/ use for the router scripts.
 shellcheck-py==0.11.0.1

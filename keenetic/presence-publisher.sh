@@ -41,7 +41,8 @@ die() {
 	exit 1
 }
 
-read_uptime() {  # sets NOW: centiseconds since boot; monotonic, a clock set at boot cannot stretch a sleep
+read_uptime() {  # sets NOW in centiseconds. On the router: since boot, from /proc/uptime, which is
+	# monotonic, so a clock set at boot cannot stretch a sleep. Without /proc (tests only): wall-clock.
 	local up rest
 	if [ -r /proc/uptime ]; then
 		read -r up rest < /proc/uptime

@@ -43,7 +43,7 @@ jobs:
         run: python -m unittest discover -s tests -v
         env:
           REQUIRE_SHELLCHECK: "1"
-      - run: python -m pytest -c tests_ha/pytest.ini tests_ha
+      - run: python -m pytest
 
   # The Keenetic publisher under Entware's own busybox, jq, curl and flock, installed from
   # bin.entware.net with Entware's opkg (x64 build), and its service script.

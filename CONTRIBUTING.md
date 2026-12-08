@@ -25,6 +25,8 @@
 - `docs/routeros-text-encoding.md`: how RouterOS lease comments that are not UTF-8 reach the
   integration, and how to find them.
 - `tests/`: unit tests without Home Assistant; `tests_ha/`: tests in a real Home Assistant core.
+- `pytest.ini`: the pytest settings for `tests_ha/`; it limits a bare `pytest` to `tests_ha/`,
+  since `tests/` is run with `unittest`.
 - `requirements-test.txt`: pins `pytest-homeassistant`, Home Assistant's own test fixtures,
   and with them the Home Assistant version that `tests_ha/` runs on.
 - `.github/workflows/validate.yaml`: CI. It runs both suites, `tests_ha/` on the newest and on
@@ -47,7 +49,7 @@ python3.14 -m venv .venv
 .venv/bin/pip install -r requirements-test.txt
 # The MQTT config flow imports hassio; pytest-homeassistant does not install its requirements.
 .venv/bin/pip install $(jq -r '.requirements[]' .venv/lib/python3.14/site-packages/homeassistant/components/hassio/manifest.json)
-.venv/bin/python -m pytest -c tests_ha/pytest.ini tests_ha
+.venv/bin/python -m pytest
 ```
 
 `tests/` checks the engine, the diagnostics redaction, the translations, the RouterOS generator

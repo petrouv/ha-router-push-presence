@@ -134,7 +134,7 @@ class Server(http.server.ThreadingHTTPServer):
     daemon_threads=True
     def __init__(self):
         super().__init__(('127.0.0.1',0),Handler)
-        self.scenario={};self.requests=[];self.posts=[];self.answer=(200,b'')
+        self.scenario={};self.requests=[];self.posts=[];self.marks=[];self.answer=(200,b'')
         threading.Thread(target=self.serve_forever,daemon=True).start()
     @property
     def url(self): return 'http://127.0.0.1:%d'%self.server_address[1]
@@ -147,6 +147,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path=self.path.split('?')[0]
         self.server.requests.append(path)
+        if path=='/mark': self.server.marks.append(time.monotonic());return self.reply(200,b'')  # see Box.tool
         if not path.startswith('/rci/'): return self.reply(404,b'')
         a=self.server.scenario.get(path[5:],(404,b''))
         if a=='hang': time.sleep(30);return
@@ -181,14 +182,21 @@ class Box:
         self.server=server;self.shell=shell or shells()[0]
         self.conf=t/'presence-publisher.conf';self.rundir=t/'run';self.bin=t/'bin';self.logfile=t/'log'
         self.bin.mkdir()
-        (self.bin/'logger').write_text('#!/bin/sh\necho "$*" >> "%s"\n'%self.logfile)
-        if not shutil.which('flock'): (self.bin/'flock').write_text('#!/bin/sh\nexit 0\n')
-        for f in self.bin.iterdir(): f.chmod(0o755)
-        # macOS checks a new program on its first start: 0.2 s, over a second under load. Started
-        # once here, the stand-ins do not spend that inside a run that a test times.
-        for f in self.bin.iterdir(): subprocess.run([str(f)],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-        self.logfile.unlink(missing_ok=True)
+        self.tool('logger','echo "$*" >> "%s"\n'%self.logfile)
+        if not shutil.which('flock'): self.tool('flock','exit 0\n')
         self.configure()
+    def tool(self,name,body):
+        """Writes the stand-in bin/<name>, a shell script with this body, and starts it once. macOS
+        checks a new program on its first start: 0.2 s, over a second under load, which a run that a
+        test times must not spend. That start ends at the first line, so it changes nothing."""
+        f=self.bin/name
+        f.write_text('#!/bin/sh\n[ -z "$STAND_IN_WARMUP" ] || exit 0\n'+body);f.chmod(0o755)
+        subprocess.run([str(f)],env=dict(os.environ,STAND_IN_WARMUP='1'),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        return f
+    def mark_runs(self):
+        """A flock that tells the server when it is called: the first step of every run."""
+        real=shutil.which('flock')
+        self.tool('flock','%s -s -o /dev/null "%s/mark"\n%s\n'%(shutil.which('curl'),self.server.url,'exec %s "$@"'%real if real else 'exit 0'))
     def configure(self,**kw):
         conf={'RCI':self.server.url+'/rci','WEBHOOK_URL':self.server.url+'/api/webhook/'+SECRET,**kw}
         self.conf.write_text(''.join("%s='%s'\n"%kv for kv in conf.items()))

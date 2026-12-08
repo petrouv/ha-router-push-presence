@@ -251,8 +251,7 @@ class Live(unittest.TestCase):
         real=shutil.which('curl')
         for code in ['000','']:
             with self.subTest(code=code):
-                curl=self.box.bin/'curl'
-                curl.write_text('#!/bin/sh\ncase " $* " in *" -K "*) printf %%s "%s"; exit 0 ;; esac\nexec %s "$@"\n'%(code,real));curl.chmod(0o755)
+                self.box.tool('curl','case " $* " in *" -K "*) printf %%s "%s"; exit 0 ;; esac\nexec %s "$@"\n'%(code,real))
                 r=self.box.run('once');self.assertEqual(r.returncode,1)
                 self.assertEqual((self.box.rundir/'last').read_text(),'webhook: no HTTP status received\n')
                 self.clean(r.stdout,r.stderr)
@@ -265,31 +264,28 @@ class Live(unittest.TestCase):
     # Entware's curl 8.23 on /dev/full, a missing folder and a directory), leaving part of it.
     def full_rci(self):
         flag=pathlib.Path(self.box.tmp.name)/'full';calls=pathlib.Path(self.box.tmp.name)/'calls'
-        curl=self.box.bin/'curl'
-        curl.write_text('#!/bin/sh\ncase " $* " in *" -K "*) ;; *) if [ -e "%s" ]; then echo x >> "%s"\n'
+        self.box.tool('curl','case " $* " in *" -K "*) ;; *) if [ -e "%s" ]; then echo x >> "%s"\n'
             'for a; do [ "$o" = -o ] && printf \'{"psk": "%s\' > "$a"; o=$a; done; exit 23; fi ;; esac\nexec %s "$@"\n'
-            %(flag,calls,stub.PSK,shutil.which('curl')));curl.chmod(0o755)
+            %(flag,calls,stub.PSK,shutil.which('curl')))
         flag.touch();return flag,calls
     # write_file writes under a name with the process id, which a test cannot know, and renames it;
     # a directory at the final name does not stop mv (it moves the file into it). So a stand-in for
     # mv fails the rename into each of these names once, in this order.
     def failing_mv(self,*names):
         q=pathlib.Path(self.box.tmp.name)/'renames';q.write_text(''.join(n+'\n' for n in names))
-        mv=self.box.bin/'mv'
-        mv.write_text('#!/bin/sh\nfor a; do t=${a##*/}; done\nif [ "$(head -n 1 "%(q)s")" = "$t" ]; then\n'
+        self.box.tool('mv','for a; do t=${a##*/}; done\nif [ "$(head -n 1 "%(q)s")" = "$t" ]; then\n'
             'tail -n +2 "%(q)s" > "%(q)s.n"; %(mv)s -f "%(q)s.n" "%(q)s"; exit 1; fi\nexec %(mv)s "$@"\n'%{'q':q,'mv':shutil.which('mv')})
-        mv.chmod(0o755);return q
+        return q
     # On a full /tmp it is the write that fails (cat), after writing part of the file. The shell
     # creates the file under the name with the process id before cat starts, so a stand-in for cat
     # without arguments knows the file by it: it writes part of its input and fails once for each
     # of these names, in this order.
     def failing_cat(self,*names):
         q=pathlib.Path(self.box.tmp.name)/'writes';q.write_text(''.join(n+'\n' for n in names))
-        cat=self.box.bin/'cat'
-        cat.write_text('#!/bin/sh\nif [ $# = 0 ]; then for f in "%(d)s/$(head -n 1 "%(q)s")".[0-9]*; do [ -e "$f" ] || continue\n'
+        self.box.tool('cat','if [ $# = 0 ]; then for f in "%(d)s/$(head -n 1 "%(q)s")".[0-9]*; do [ -e "$f" ] || continue\n'
             'tail -n +2 "%(q)s" > "%(q)s.n"; %(mv)s -f "%(q)s.n" "%(q)s"; head -c 10; exit 1; done; fi\nexec %(cat)s "$@"\n'
             %{'d':self.box.rundir,'q':q,'mv':shutil.which('mv'),'cat':shutil.which('cat')})
-        cat.chmod(0o755);return q
+        return q
     # A run that fails at the lock leaves no trace a test could wait for. The service loop calls
     # sleep after each run and starts the next one when it ends, so a stand-in for sleep runs one of
     # these shell commands in $RUNDIR at each call, in this order. A send calls sleep for its time
@@ -297,10 +293,9 @@ class Live(unittest.TestCase):
     # the first send.
     def after_runs(self,*steps):
         q=pathlib.Path(self.box.tmp.name)/'steps';q.write_text(''.join(s+'\n' for s in steps))
-        sl=self.box.bin/'sleep'
-        sl.write_text('#!/bin/sh\ns=$(head -n 1 "%(q)s"); tail -n +2 "%(q)s" > "%(q)s.n"; %(mv)s -f "%(q)s.n" "%(q)s"\n'
+        self.box.tool('sleep','s=$(head -n 1 "%(q)s"); tail -n +2 "%(q)s" > "%(q)s.n"; %(mv)s -f "%(q)s.n" "%(q)s"\n'
             '(cd "%(d)s" && eval "$s")\nexec %(sleep)s "$@"\n'%{'q':q,'d':self.box.rundir,'mv':shutil.which('mv'),'sleep':shutil.which('sleep')})
-        sl.chmod(0o755);return q
+        return q
     def lines(self): return [l.split(' -- ',1)[1] for l in self.box.log().splitlines()]
 
     def test_full_run_folder_once(self):
@@ -336,11 +331,11 @@ class Live(unittest.TestCase):
         # A read that fails leaves null in place of its answer. show mws member answers 404 on a
         # router that is not a Wi-Fi System controller, so its null is the first file a nearly full
         # /tmp refuses (seen on a tmpfs with four pages free). A directory at that name refuses it.
-        curl=self.box.bin/'curl'
+        curl=self.box.bin/'curl'  # a stand-in for each path, removed after it
         for path in ['show/interface','show/rc/interface','show/associations','show/mws/member','show/ip/hotspot']:
             with self.subTest(path):
-                curl.write_text('#!/bin/sh\ncase " $* " in *"/rci/%s "*) for a; do [ "$o" = -o ] && mkdir "$a"; o=$a; done; printf 404; exit 0 ;; esac\n'
-                    'exec %s "$@"\n'%(path,shutil.which('curl')));curl.chmod(0o755)
+                self.box.tool('curl','case " $* " in *"/rci/%s "*) for a; do [ "$o" = -o ] && mkdir "$a"; o=$a; done; printf 404; exit 0 ;; esac\n'
+                    'exec %s "$@"\n'%(path,shutil.which('curl')))
                 fails(True)
                 curl.unlink()
                 works('webhook: snapshots are accepted')
@@ -350,7 +345,7 @@ class Live(unittest.TestCase):
                     q=failing(name);fails(True);self.assertEqual(q.read_text(),'')  # failed at that file
                     works('webhook: snapshots are accepted')
         # The file for mosquitto_pub's messages and its options file, with a stand-in that publishes.
-        pub=self.box.bin/'mosquitto_pub';pub.write_text('#!/bin/sh\necho x >> "%s"\n'%pubs);pub.chmod(0o755)
+        self.box.tool('mosquitto_pub','echo x >> "%s"\n'%pubs)
         self.box.configure(TRANSPORT='mqtt',SOURCE='keenetic',BASE_TOPIC='presence',BROKER='127.0.0.1')
         (self.box.rundir/'error').mkdir()
         fails(True)
@@ -401,7 +396,7 @@ class Live(unittest.TestCase):
         # which is newer than the FULL the loop passes on: run 3 fails there again and logs.
         full='%s cannot be written'%self.box.rundir
         pubs=pathlib.Path(self.box.tmp.name)/'pubs'
-        pub=self.box.bin/'mosquitto_pub';pub.write_text('#!/bin/sh\necho x >> "%s"\n'%pubs);pub.chmod(0o755)
+        self.box.tool('mosquitto_pub','echo x >> "%s"\n'%pubs)
         self.box.configure(TRANSPORT='mqtt',SOURCE='keenetic',BASE_TOPIC='presence',BROKER='127.0.0.1',INTERVAL='5')
         self.box.rundir.mkdir(mode=0o700);(self.box.rundir/'last').mkdir();(self.box.rundir/'error').mkdir()
         steps=self.after_runs(':','rmdir last error && %s "%s" once; mkdir error'%(' '.join(self.box.shell),SCRIPT))
@@ -433,7 +428,7 @@ class Live(unittest.TestCase):
         # A jq that takes 1.3 s a call: the two checks of the configuration pass the first half of the
         # interval, so no other request is made, and building the snapshot then leaves less than a
         # second to send. Each sleep is a floor, so a slow machine cannot make the send happen.
-        jq=self.box.bin/'jq';jq.write_text('#!/bin/sh\n/bin/sleep 1.3\nexec %s "$@"\n'%shutil.which('jq'));jq.chmod(0o755)
+        self.box.tool('jq','/bin/sleep 1.3\nexec %s "$@"\n'%shutil.which('jq'))
         self.box.configure(INTERVAL='5')
         t=time.monotonic();r=self.box.run('once')
         # A failure once came with exit code 1 and an empty log: a shell or jq error would show only on
@@ -446,12 +441,12 @@ class Live(unittest.TestCase):
     def test_failed_lock_and_jq_are_logged(self):
         # Both ended a run with 1 and an empty log; now each is logged once while it lasts.
         real=shutil.which('jq')
-        tools={'flock':('#!/bin/sh\nexit 1\n','the lock %s/lock cannot be taken'%self.box.rundir),
-               'jq':('#!/bin/sh\ncase " $* " in *" --slurpfile rc "*) exit 5 ;; esac\nexec %s "$@"\n'%real,'the snapshot cannot be built (jq exit code 5)')}
+        tools={'flock':('exit 1\n','the lock %s/lock cannot be taken'%self.box.rundir),
+               'jq':('case " $* " in *" --slurpfile rc "*) exit 5 ;; esac\nexec %s "$@"\n'%real,'the snapshot cannot be built (jq exit code 5)')}
         for tool,(script,line) in tools.items():
             with self.subTest(tool):
                 f=self.box.bin/tool;old=f.read_bytes() if f.exists() else None
-                f.write_text(script);f.chmod(0o755)
+                self.box.tool(tool,script)
                 try:
                     for _ in range(2):
                         r=self.box.run('once');self.assertEqual(r.returncode,1,r.stderr)
@@ -463,7 +458,7 @@ class Live(unittest.TestCase):
                     else: f.write_bytes(old)
         r=self.box.run('once');self.assertEqual(r.returncode,0,r.stderr)
         self.assertTrue(self.box.log().rstrip().endswith('webhook: snapshots are accepted'),self.box.log()[-200:])
-        f=self.box.bin/'jq';f.write_text(tools['jq'][0]);f.chmod(0o755)
+        self.box.tool('jq',tools['jq'][0])
         r=self.box.run('dump');self.assertEqual(r.returncode,1);self.assertIn(tools['jq'][1],r.stderr.decode())
 
     def test_configuration_errors(self):
@@ -486,14 +481,21 @@ class Live(unittest.TestCase):
     def test_loop_keeps_its_rhythm_and_stops(self):
         # Every send fails: one line for three, as each run gets the result of the one before
         # from $RUNDIR/last, which the loop's own memory (LAST, for a full /tmp only) must not hide.
-        self.box.configure(INTERVAL='5');self.server.answer=(500,b'')
+        # The rhythm is checked on the starts of the runs (the call of flock, their first step): the
+        # sends come after a run's own work, whose time varies, so their gaps are checked loosely.
+        self.box.configure(INTERVAL='5');self.server.answer=(500,b'');self.box.mark_runs()
         p=self.box.start('run')
         try:
             deadline=time.monotonic()+13
             while len(self.server.posts)<3 and time.monotonic()<deadline: time.sleep(0.1)
             self.assertGreaterEqual(len(self.server.posts),3)
+            m=self.server.marks;starts=[b-a for a,b in zip(m,m[1:])]
+            self.assertGreaterEqual(len(starts),2,m)
+            # The loop sleeps the whole seconds left of the interval, so the next run starts 4 to 5 s
+            # after the one before; 0.3 s is for the forks and the curl of the stand-in.
+            for g in starts: self.assertTrue(4<g<=5.3,starts)
             gaps=[b['time']-a['time'] for a,b in zip(self.server.posts,self.server.posts[1:])]
-            for g in gaps: self.assertTrue(4<g<=5.5,gaps)
+            for g in gaps: self.assertTrue(3<g<7,gaps)
         finally:
             p.send_signal(signal.SIGTERM)
             self.assertEqual(p.wait(5),0)

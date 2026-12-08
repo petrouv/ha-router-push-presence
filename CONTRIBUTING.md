@@ -45,15 +45,17 @@ Run both suites before a change is committed:
 
 ```sh
 python3 -m unittest discover -s tests -v
+# The Python that the pinned Home Assistant requires (its Requires-Python; 3.14 today).
 python3.14 -m venv .venv
 .venv/bin/pip install -r requirements-test.txt
 # The MQTT config flow imports hassio; pytest-homeassistant does not install its requirements.
-.venv/bin/pip install $(jq -r '.requirements[]' .venv/lib/python3.14/site-packages/homeassistant/components/hassio/manifest.json)
+.venv/bin/pip install $(jq -r '.requirements[]' "$(.venv/bin/python -c 'import homeassistant,os; print(os.path.dirname(homeassistant.__file__))')/components/hassio/manifest.json")
 .venv/bin/python -m pytest
 ```
 
-`tests/` checks the engine, the diagnostics redaction, the translations, the RouterOS generator
-and the OpenWrt and Keenetic publishers (their scripts and snapshot fixtures) without Home Assistant. Tests
+`tests/` checks the engine, the diagnostics redaction and the translations (`test_helpers.py`), the
+RouterOS generator (`test_routeros.py`) and the OpenWrt and Keenetic publishers (their scripts and
+snapshot fixtures) without Home Assistant. Tests
 whose tool is missing are skipped: the Keenetic script runs only with `curl` and `jq`, the
 OpenWrt script only in docker with a harness image (`openwrt/tests/harness.py`) or inside an
 OpenWrt rootfs, shellcheck only where it is installed (`requirements-test.txt` installs it;
@@ -96,6 +98,9 @@ both files passing. CI runs both suites, the Keenetic publisher under Entware
   committed with it, and a run of `keenetic/tests/entware.sh` (docker; CI runs it too). The
   stand-in answers are modelled on public dumps: an answer captured on a real Keenetic
   replaces a modelled one, never the other way round.
+- A Keenetic test that needs a stand-in program writes it with `Box.tool` (`keenetic/tests/rci_stub.py`),
+  which also starts it once right away: macOS checks a new program on its first start, which can take over
+  a second and would land inside a run the test times.
 - A report from a real device that answers an item of a `TESTING.md` moves that item out of
   the file, into the code or the router's guide ([docs/openwrt.md](docs/openwrt.md),
   [docs/keenetic.md](docs/keenetic.md)).

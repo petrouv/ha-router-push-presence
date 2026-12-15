@@ -27,14 +27,16 @@
 - `tests/`: unit tests without Home Assistant; `tests_ha/`: tests in a real Home Assistant core.
 - `pytest.ini`: the pytest settings for `tests_ha/`; it limits a bare `pytest` to `tests_ha/`,
   since `tests/` is run with `unittest`.
-- `requirements-test.txt`: pins `pytest-homeassistant`, Home Assistant's own test fixtures,
-  and with them the Home Assistant version that `tests_ha/` runs on.
+- `requirements-test.txt`: `pytest-homeassistant`, Home Assistant's own test fixtures, not
+  pinned, so `tests_ha/` runs on the newest Home Assistant; `pip install -U -r
+  requirements-test.txt` brings a local environment up to date.
 - `.github/workflows/validate.yaml`: CI. It runs both suites, `tests_ha/` on the newest and on
   the minimum Home Assistant (`hacs.json`), the Keenetic publisher under Entware, hassfest and
   the HACS check. The HACS check reads the repository from GitHub by its name, not from the
   checkout, so it fails while the repository is private and checks what is on GitHub.
-- `.github/dependabot.yml`: weekly updates of the actions CI uses and of
-  `requirements-test.txt`. The minimum Home Assistant in `hacs.json` is raised by hand.
+  It also runs every Monday, so a new Home Assistant release that breaks the integration
+  fails it without any change here. There is no Dependabot: the actions are pinned to major
+  versions, and the minimum Home Assistant in `hacs.json` is raised by hand.
 - `.github/ISSUE_TEMPLATE/`: the bug report and feature request forms; blank issues are off.
 - `SECURITY.md`: how to report a vulnerability privately, and what is in scope.
 - `LICENSE`: the MIT license.

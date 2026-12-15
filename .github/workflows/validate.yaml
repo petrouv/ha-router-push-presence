@@ -17,7 +17,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # latest: the pin in requirements-test.txt (Dependabot keeps it current);
+        # latest: the newest Home Assistant (requirements-test.txt does not pin it, and the weekly
+        # run brings each new release; a failure there is the only notice of a breaking change);
         # minimum: the oldest Home Assistant that hacs.json allows.
         homeassistant: [latest, minimum]
     name: tests (Home Assistant ${{ matrix.homeassistant }})
@@ -39,6 +40,7 @@ jobs:
       # The MQTT config flow imports hassio, whose requirements pytest-homeassistant does not
       # install; they are taken from the manifest of the Home Assistant just installed.
       - run: pip install $(jq -r '.requirements[]' "$(python -c 'import homeassistant,os; print(os.path.dirname(homeassistant.__file__))')/components/hassio/manifest.json")
+      - run: python -c "from homeassistant.const import __version__; print('Home Assistant', __version__)"
       - if: matrix.homeassistant == 'latest'
         run: python -m unittest discover -s tests -v
         env:

@@ -114,7 +114,8 @@
       "no_tracked_devices": "No devices are tracked yet. Choose Add a device.",
       "device_limit": "The limit of 32 devices has been reached.",
       "catalog_refreshed": "Access point catalog refreshed. Device settings are unchanged.",
-      "webhooks_shown": "Done."
+      "webhooks_shown": "Done.",
+      "not_running": "The integration is not running, so this is not available now. Its state and the reason are on the integration's page (for example, it waits for MQTT). Try again once it has started."
     }
   },
   "entity": {

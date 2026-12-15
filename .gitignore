@@ -13,7 +13,3 @@ __pycache__/
 /routeros/*
 !/routeros/generate_routeros.py
 !/routeros/config.example.json
-
-# Working notes of device checks and experiments: they name the owner's routers, hosts and
-# addresses, so they stay out of the repository.
-/docs/experiments/

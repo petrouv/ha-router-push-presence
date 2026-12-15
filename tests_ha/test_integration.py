@@ -1073,3 +1073,43 @@ async def test_config_flow_requires_mqtt_only_for_mqtt_sources(hass):
         flow['flow_id'], {'base_topic': 'test', 'sources': 'office,push', 'webhook_sources': 'push'})
     assert result['errors'] == {'base': 'mqtt_required'}
     assert entry.data['sources'] == ['push']
+
+
+async def test_options_flow_while_waiting_for_mqtt(hass):
+    # Not set up, so no runtime_data: steps that need the engine abort with a reason instead of
+    # an AttributeError; removing a device and showing webhook addresses need only the settings.
+    entry = MockConfigEntry(domain=DOMAIN, title='Router Push Presence', unique_id='test',
+                            data={'base_topic': 'test', 'sources': ['office', 'push'], 'webhooks': {'push': HOOK}},
+                            options={'devices': {A: device('Phone A'), B: device('Phone B')}})
+    entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+
+    async def step(name):
+        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        return await hass.config_entries.options.async_configure(flow['flow_id'], {'next_step_id': name})
+
+    for name in ('edit', 'add', 'refresh_catalog'):
+        result = await step(name)
+        assert result['type'] == 'abort' and result['reason'] == 'not_running', name
+    result = await step('webhooks')
+    assert result['step_id'] == 'webhooks' and HOOK in result['description_placeholders']['addresses']
+    result = await step('remove')
+    result = await hass.config_entries.options.async_configure(result['flow_id'], {'device': B})
+    assert result['step_id'] == 'confirm_remove'
+    result = await hass.config_entries.options.async_configure(result['flow_id'], {})
+    assert result['type'] == 'create_entry'
+    assert list(entry.options['devices']) == [A]
+
+
+async def test_device_form_submitted_after_unload_aborts(hass, mqtt_mock):
+    entry = await setup(hass, mqtt_mock)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = await hass.config_entries.options.async_configure(flow['flow_id'], {'next_step_id': 'edit'})
+    flow = await hass.config_entries.options.async_configure(flow['flow_id'], {'device': A})
+    assert flow['step_id'] == 'device'
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        flow['flow_id'], {'name': 'Phone A', 'away_delay': 600, 'all_ssids': True})
+    assert result['type'] == 'abort' and result['reason'] == 'not_running'
+    assert entry.options['devices'][A]['name'] == 'Phone A'

@@ -2,6 +2,7 @@ from copy import deepcopy
 import re
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.components import webhook
 from homeassistant.core import callback
 from homeassistant.helpers.network import NoURLAvailableError
@@ -95,6 +96,13 @@ class Flow(config_entries.ConfigFlow,domain=DOMAIN):
     def async_get_options_flow(entry):return Options()
 
 class Options(config_entries.OptionsFlow):
+    def engine(self):
+        """The running engine, or None while the entry is not loaded (waiting for MQTT, failed or
+        unloading): it then has no runtime_data. Steps that need the engine abort on None."""
+        if self.config_entry.state is not ConfigEntryState.LOADED:
+            return None
+        return self.config_entry.runtime_data.engine
+
     async def async_step_init(self, user_input=None):
         self.settings = deepcopy(dict(self.config_entry.data, **self.config_entry.options))
         menu = ["edit", "add", "remove", "refresh_catalog"]
@@ -119,6 +127,8 @@ class Options(config_entries.OptionsFlow):
 
     async def async_step_refresh_catalog(self, user_input=None):
         sources = self.settings['sources']
+        if self.engine() is None:
+            return self.async_abort(reason='not_running')
         errors = {}
         if user_input is not None:
             try:
@@ -138,7 +148,6 @@ class Options(config_entries.OptionsFlow):
 
     def device_choices(self, tracked=True):
         devices = self.settings.get("devices", {})
-        inventory = self.config_entry.runtime_data.engine.inventory
         many = len(self.settings['sources']) > 1
         if tracked:
             return {key: f"{cfg['name']} — {split_key(key)[0]}" + (' · ' + self.marker('private') if is_private_mac(split_key(key)[0]) else '')
@@ -146,6 +155,7 @@ class Options(config_entries.OptionsFlow):
                     for key, cfg in devices.items()}
         # With several sources a MAC can be tracked again on sources no other tracker of it uses.
         taken = {split_key(key)[0] for key in devices}
+        inventory = self.engine().inventory
         return {mac: f"{device_label(row) or mac} — {mac} ({row.get('ip', '')})"
                      + (' · ' + self.marker('private') if is_private_mac(mac) else '')
                      + (' · ' + self.marker('tracked') if mac in taken else '')
@@ -164,6 +174,8 @@ class Options(config_entries.OptionsFlow):
             multiple=False, custom_value=custom, mode=selector.SelectSelectorMode.DROPDOWN))
 
     async def async_step_edit(self, user_input=None):
+        if self.engine() is None:
+            return self.async_abort(reason='not_running')
         choices = self.device_choices()
         if not choices:
             return self.async_abort(reason="no_tracked_devices")
@@ -175,6 +187,8 @@ class Options(config_entries.OptionsFlow):
     async def async_step_add(self, user_input=None):
         if len(self.settings.get("devices", {})) >= 32:
             return self.async_abort(reason="device_limit")
+        if self.engine() is None:
+            return self.async_abort(reason='not_running')
         errors = {}
         if user_input is not None:
             mac = normal_mac(user_input["device"].strip())
@@ -189,6 +203,7 @@ class Options(config_entries.OptionsFlow):
         return self.async_show_form(step_id="add", data_schema=vol.Schema({vol.Required("device"): self.picker(self.device_choices(False), True)}), errors=errors)
 
     async def async_step_remove(self, user_input=None):
+        # Needs only the saved devices, so a device can be dropped while the entry is not loaded.
         choices = self.device_choices()
         if not choices:
             return self.async_abort(reason="no_tracked_devices")
@@ -207,8 +222,10 @@ class Options(config_entries.OptionsFlow):
     async def async_step_device(self, user_input=None):
         key = self.selected  # None while adding: core.new_key picks it from the sources and the keys in use.
         mac = split_key(key)[0] if key else self.new_mac
-        inventory = self.config_entry.runtime_data.engine.inventory
-        engine = self.config_entry.runtime_data.engine
+        engine = self.engine()
+        if engine is None:  # unloaded since the device was picked
+            return self.async_abort(reason='not_running')
+        inventory = engine.inventory
         old = self.settings.get('devices', {}).get(key, {})
         free = self.free_sources(mac, skip=key)
         first = not any(split_key(k)[0] == mac for k in self.settings.get('devices', {}))

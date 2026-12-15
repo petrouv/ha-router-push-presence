@@ -4,6 +4,14 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Release versions are separate from
 the snapshot protocol version (`docs/protocol.md`).
 
+## 0.1.2 - 2026-12-15
+
+- Configure no longer fails with an unknown error while the integration is not running, for
+  example while it waits for MQTT. Add a device, Configure a device and Refresh access point
+  catalog then say that the integration is not running; Stop tracking a device and Show webhook
+  addresses work as usual. Reported in the HACS review.
+  Routers need no update.
+
 ## 0.1.1 - 2026-12-08
 
 - The integration icon is again the person under Wi-Fi arcs, in place of the radar of 0.1.0.
